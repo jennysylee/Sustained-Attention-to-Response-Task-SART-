@@ -1,1 +1,1102 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sustained Attention to Response Task</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #f4f6f8;
+    color: #222;
+    text-align: center;
+}
+
+.container {
+    max-width: 850px;
+    margin: 30px auto;
+    padding: 35px 25px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+}
+
+h1 { font-size: 26px; }
+
+p { line-height: 1.6; }
+
+input {
+    font-size: 20px;
+    padding: 10px;
+    width: 110px;
+    text-align: center;
+    margin: 12px;
+}
+
+button {
+    font-size: 17px;
+    padding: 12px 25px;
+    margin: 12px;
+    border: none;
+    border-radius: 6px;
+    background: #2463a6;
+    color: white;
+    cursor: pointer;
+}
+
+button:hover { background: #174b83; }
+
+button:disabled {
+    background: #999;
+    cursor: not-allowed;
+}
+
+.instruction {
+    text-align: left;
+    max-width: 650px;
+    margin: 20px auto;
+    line-height: 1.7;
+}
+
+.hidden { display: none !important; }
+
+#digit {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 100px;
+    font-weight: normal;
+    line-height: 1.2;
+    height: 150px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 20px auto;
+    user-select: none;
+}
+
+#fixation {
+    font-size: 48px;
+    height: 150px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#feedback {
+    min-height: 35px;
+    font-size: 21px;
+    font-weight: bold;
+    margin: 10px;
+}
+
+.progress {
+    margin-top: 15px;
+    font-size: 15px;
+    color: #555;
+}
+
+.error-message {
+    color: #b00020;
+    font-weight: bold;
+    margin: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <!-- START SCREEN -->
+    <section id="startScreen">
+        <h1>Sustained Attention to Response Task</h1>
+
+        <div class="instruction">
+            <p>
+                In this task, you will see a series of digits
+                presented one at a time.
+            </p>
+
+            <p><strong>Your task:</strong></p>
+
+            <ul>
+                <li>Press the SPACE bar whenever you see a digit other than 3.</li>
+                <li>Do not press anything when you see digit 3.</li>
+                <li>Respond as quickly and accurately as possible.</li>
+                <li>Try to maintain your attention throughout the task.</li>
+            </ul>
+
+            <p>
+                You will first complete a short practice block,
+                followed by the main experimental block.
+            </p>
+
+            <p>Please enter your three-digit participant number.</p>
+        </div>
+
+        <label for="participantNumber">
+            <strong>Participant Number:</strong>
+        </label>
+        <br>
+
+        <input
+            type="text"
+            id="participantNumber"
+            maxlength="3"
+            inputmode="numeric"
+            placeholder="000"
+            autocomplete="off"
+        >
+
+        <br>
+
+        <button type="button" onclick="beginTask()">
+            Begin
+        </button>
+
+        <p id="startError" class="error-message"></p>
+    </section>
+
+
+    <!-- PRACTICE INSTRUCTIONS -->
+    <section id="instructionScreen" class="hidden">
+        <h1>Practice Block</h1>
+
+        <div class="instruction">
+            <p>You are about to begin the practice block.</p>
+
+            <p><strong>Remember:</strong></p>
+
+            <ul>
+                <li>Press SPACE for digits 1, 2, and 4–9.</li>
+                <li>Do NOT press SPACE for digit 3.</li>
+            </ul>
+
+            <p>
+                Feedback will be provided during practice
+                to help you understand the task.
+            </p>
+        </div>
+
+        <button type="button" onclick="startPractice()">
+            Start Practice
+        </button>
+    </section>
+
+
+    <!-- TASK SCREEN -->
+    <section id="taskScreen" class="hidden">
+        <h1 id="blockTitle">Practice Block</h1>
+
+        <div id="fixation">+</div>
+        <div id="digit" class="hidden"></div>
+        <div id="feedback"></div>
+        <div class="progress" id="progress"></div>
+    </section>
+
+
+    <!-- PRACTICE SUMMARY -->
+    <section id="practiceSummaryScreen" class="hidden">
+        <h1>Practice Completed</h1>
+
+        <div id="practiceSummary"></div>
+
+        <p>
+            You are now ready to begin the main experimental block.
+        </p>
+
+        <p>
+            Remember to respond to every digit except 3.
+        </p>
+
+        <button
+            type="button"
+            id="mainTaskButton"
+            onclick="startMainTask()"
+        >
+            Start Main Task
+        </button>
+
+        <p id="mainTaskError" class="error-message"></p>
+    </section>
+
+
+    <!-- END SCREEN -->
+    <section id="endScreen" class="hidden">
+        <h1>Task Completed</h1>
+
+        <p>
+            Thank you for completing the Sustained Attention
+            to Response Task.
+        </p>
+
+        <div id="finalSummary"></div>
+
+        <button type="button" onclick="exportResults()">
+            Download Results (Excel)
+        </button>
+
+        <p id="exportMessage"></p>
+    </section>
+
+</div>
+
+
+<!-- Excel export library -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+
+<script>
+
+/* =====================================================
+   TASK SETTINGS
+===================================================== */
+
+const PRACTICE_TRIALS = 18;
+const MAIN_TRIALS = 225;
+
+const DIGIT_DISPLAY_TIME = 250;
+const RESPONSE_WINDOW = 1150;
+
+const ERROR_FEEDBACK_TIME = 3000;
+const ERROR_EXTRA_DELAY = 500;
+
+const FIXED_FONT_SIZE_PX = 100;
+
+const DIGITS = [1,2,3,4,5,6,7,8,9];
+
+let participantNumber = "";
+
+let practiceResults = [];
+let mainResults = [];
+
+let currentTrials = [];
+let currentBlock = "";
+let currentTrialIndex = 0;
+
+let trialStartTime = 0;
+
+let responseRecorded = false;
+let currentResponse = "";
+let currentRT = "";
+
+let taskRunning = false;
+let trialFinishing = false;
+
+let trialTimer = null;
+let maskTimer = null;
+let responseTimer = null;
+
+
+/* =====================================================
+   SCREEN MANAGEMENT
+===================================================== */
+
+function showScreen(screenId) {
+
+    const screens = [
+        "startScreen",
+        "instructionScreen",
+        "taskScreen",
+        "practiceSummaryScreen",
+        "endScreen"
+    ];
+
+    screens.forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+    });
+
+    document.getElementById(screenId).classList.remove("hidden");
+}
+
+
+function clearTaskTimers() {
+    clearTimeout(trialTimer);
+    clearTimeout(maskTimer);
+    clearTimeout(responseTimer);
+}
+
+
+/* =====================================================
+   PARTICIPANT NUMBER
+===================================================== */
+
+function beginTask() {
+
+    const value = document
+        .getElementById("participantNumber")
+        .value.trim();
+
+    if (!/^\d{3}$/.test(value)) {
+
+        document.getElementById("startError").textContent =
+            "Please enter a valid three-digit participant number.";
+
+        return;
+    }
+
+    participantNumber = value;
+
+    document.getElementById("startError").textContent = "";
+
+    showScreen("instructionScreen");
+}
+
+
+/* =====================================================
+   SHUFFLE ONE COMPLETE SET OF DIGITS
+===================================================== */
+
+function shuffleArray(array) {
+
+    const shuffled = [...array];
+
+    for (let i = shuffled.length - 1; i > 0; i--) {
+
+        const j = Math.floor(Math.random() * (i + 1));
+
+        [shuffled[i], shuffled[j]] =
+            [shuffled[j], shuffled[i]];
+    }
+
+    return shuffled;
+}
+
+
+/* =====================================================
+   GUARANTEED NO-REPEAT RANDOMISATION
+
+   Each cycle contains digits 1-9 once.
+   If the first digit of a new cycle matches the
+   previous cycle's final digit, rotate the cycle.
+
+   This guarantees:
+   - Equal digit frequencies.
+   - No consecutive identical digits.
+   - No repeated-shuffle loop.
+===================================================== */
+
+function createDigitSequence(repetitionsPerDigit) {
+
+    const sequence = [];
+
+    let previousDigit = null;
+
+    for (let cycle = 0; cycle < repetitionsPerDigit; cycle++) {
+
+        let cycleDigits = shuffleArray(DIGITS);
+
+        // Prevent a repeat at the boundary between cycles
+        if (cycleDigits[0] === previousDigit) {
+
+            cycleDigits.push(cycleDigits.shift());
+        }
+
+        sequence.push(...cycleDigits);
+
+        previousDigit = cycleDigits[cycleDigits.length - 1];
+    }
+
+    // Validate the sequence before using it
+    if (sequence.length !== repetitionsPerDigit * DIGITS.length) {
+        throw new Error("Incorrect number of generated trials.");
+    }
+
+    for (let i = 1; i < sequence.length; i++) {
+
+        if (sequence[i] === sequence[i - 1]) {
+            throw new Error("Consecutive identical digits detected.");
+        }
+    }
+
+    return sequence;
+}
+
+
+/* =====================================================
+   CREATE TRIALS
+===================================================== */
+
+function makeTrials(repetitionsPerDigit) {
+
+    const shuffledDigits = createDigitSequence(repetitionsPerDigit);
+
+    return shuffledDigits.map((digit, index) => {
+
+        return {
+            trial_number: index + 1,
+            digit: digit,
+            trial_type: digit === 3 ? "no_go" : "go",
+            digit_size_index: 1,
+            font_size_px: FIXED_FONT_SIZE_PX
+        };
+
+    });
+}
+
+
+/* =====================================================
+   START PRACTICE
+===================================================== */
+
+function startPractice() {
+
+    try {
+
+        clearTaskTimers();
+
+        currentBlock = "Practice";
+
+        // 2 appearances of each digit = 18 trials
+        currentTrials = makeTrials(2);
+
+        practiceResults = [];
+
+        currentTrialIndex = 0;
+
+        document.getElementById("blockTitle").textContent =
+            "Practice Block";
+
+        taskRunning = true;
+
+        trialFinishing = false;
+
+        showScreen("taskScreen");
+
+        runNextTrial();
+
+    } catch (error) {
+
+        taskRunning = false;
+
+        alert("Unable to start practice: " + error.message);
+
+    }
+}
+
+
+/* =====================================================
+   START MAIN TASK
+===================================================== */
+
+function startMainTask() {
+
+    const button = document.getElementById("mainTaskButton");
+    const errorDisplay = document.getElementById("mainTaskError");
+
+    // Prevent repeated clicks while starting
+    if (taskRunning) return;
+
+    button.disabled = true;
+    errorDisplay.textContent = "";
+
+    try {
+
+        clearTaskTimers();
+
+        // 25 appearances of each digit = 225 trials
+        const generatedTrials = makeTrials(25);
+
+        // Verify the main block has exactly 225 trials
+        if (generatedTrials.length !== MAIN_TRIALS) {
+            throw new Error("The main task did not generate 225 trials.");
+        }
+
+        // Confirm each digit occurs exactly 25 times
+        const counts = {};
+
+        DIGITS.forEach(digit => counts[digit] = 0);
+
+        generatedTrials.forEach(trial => {
+            counts[trial.digit]++;
+        });
+
+        const balanced = DIGITS.every(
+            digit => counts[digit] === 25
+        );
+
+        if (!balanced) {
+            throw new Error("Digit frequencies are not balanced.");
+        }
+
+        currentBlock = "Main";
+
+        currentTrials = generatedTrials;
+
+        mainResults = [];
+
+        currentTrialIndex = 0;
+
+        taskRunning = true;
+
+        trialFinishing = false;
+
+        document.getElementById("blockTitle").textContent =
+            "Experimental Block";
+
+        document.getElementById("feedback").textContent = "";
+
+        showScreen("taskScreen");
+
+        // Begin the first main-task trial
+        runNextTrial();
+
+    } catch (error) {
+
+        taskRunning = false;
+
+        button.disabled = false;
+
+        errorDisplay.textContent =
+            "Unable to start the main task: " + error.message;
+
+        console.error(error);
+    }
+
+}
+
+
+/* =====================================================
+   RUN NEXT TRIAL
+===================================================== */
+
+function runNextTrial() {
+
+    if (!taskRunning) return;
+
+    clearTaskTimers();
+
+    trialFinishing = false;
+
+    if (currentTrialIndex >= currentTrials.length) {
+
+        taskRunning = false;
+
+        if (currentBlock === "Practice") {
+
+            showPracticeSummary();
+
+        } else {
+
+            showFinalSummary();
+
+        }
+
+        return;
+    }
+
+    const trial = currentTrials[currentTrialIndex];
+
+    responseRecorded = false;
+
+    currentResponse = "";
+
+    currentRT = "";
+
+    document.getElementById("feedback").textContent = "";
+
+    document.getElementById("progress").textContent =
+        "Trial " + (currentTrialIndex + 1) +
+        " of " + currentTrials.length;
+
+    document.getElementById("fixation").classList.add("hidden");
+
+    const digitElement = document.getElementById("digit");
+
+    digitElement.textContent = trial.digit;
+
+    // Fixed font size for every digit
+    digitElement.style.fontSize = FIXED_FONT_SIZE_PX + "px";
+
+    digitElement.classList.remove("hidden");
+
+    trialStartTime = performance.now();
+
+    // Hide digit after 250 ms
+    maskTimer = setTimeout(() => {
+
+        digitElement.classList.add("hidden");
+
+        document.getElementById("fixation").textContent = "+";
+
+        document.getElementById("fixation").classList.remove("hidden");
+
+    }, DIGIT_DISPLAY_TIME);
+
+
+    // Response window: 1150 ms
+    responseTimer = setTimeout(() => {
+
+        if (!responseRecorded) {
+            finishTrial();
+        }
+
+    }, RESPONSE_WINDOW);
+
+}
+
+
+/* =====================================================
+   SPACE BAR RESPONSE
+===================================================== */
+
+document.addEventListener("keydown", function(event) {
+
+    if (event.code !== "Space") return;
+
+    event.preventDefault();
+
+    if (!taskRunning) return;
+
+    if (responseRecorded || trialFinishing) return;
+
+    const trial = currentTrials[currentTrialIndex];
+
+    if (!trial) return;
+
+    const rt = Math.round(performance.now() - trialStartTime);
+
+    responseRecorded = true;
+
+    currentResponse = "space";
+
+    currentRT = rt;
+
+    clearTimeout(responseTimer);
+
+    clearTimeout(maskTimer);
+
+    document.getElementById("digit").classList.add("hidden");
+
+    document.getElementById("fixation").classList.remove("hidden");
+
+    finishTrial();
+
+});
+
+
+/* =====================================================
+   FINISH TRIAL
+===================================================== */
+
+function finishTrial() {
+
+    if (!taskRunning || trialFinishing) return;
+
+    trialFinishing = true;
+
+    clearTimeout(responseTimer);
+
+    clearTimeout(maskTimer);
+
+    const trial = currentTrials[currentTrialIndex];
+
+    const isGo = trial.digit !== 3;
+
+    let correct = false;
+
+    let errorType = "";
+
+    if (isGo) {
+
+        if (responseRecorded) {
+
+            correct = true;
+
+        } else {
+
+            correct = false;
+
+            errorType = "Omission";
+        }
+
+    } else {
+
+        if (responseRecorded) {
+
+            correct = false;
+
+            errorType = "Commission";
+
+        } else {
+
+            correct = true;
+        }
+
+    }
+
+
+    const result = {
+
+        participant_number: participantNumber,
+
+        block: currentBlock,
+
+        block_number: currentTrialIndex + 1,
+
+        trial_type: isGo ? 1 : 0,
+
+        current_digit: trial.digit,
+
+        digit_size: 1,
+
+        font_size_px: FIXED_FONT_SIZE_PX,
+
+        response: currentResponse,
+
+        sart_status: correct ? 1 : 0,
+
+        RT: currentRT === "" ? "" : currentRT,
+
+        error_type: errorType,
+
+        timestamp: new Date().toISOString()
+
+    };
+
+
+    if (currentBlock === "Practice") {
+
+        practiceResults.push(result);
+
+    } else {
+
+        mainResults.push(result);
+
+    }
+
+
+    currentTrialIndex++;
+
+
+    if (!correct) {
+
+        const feedbackElement = document.getElementById("feedback");
+
+        if (currentBlock === "Practice") {
+
+            if (errorType === "Omission") {
+
+                feedbackElement.textContent =
+                    "Too slow! Press SPACE for this digit.";
+
+            } else {
+
+                feedbackElement.textContent =
+                    "Incorrect! Do not press SPACE for 3.";
+
+            }
+
+        } else {
+
+            feedbackElement.textContent = "";
+
+        }
+
+        // Error feedback: 3000 ms plus 500 ms delay
+        trialTimer = setTimeout(() => {
+
+            document.getElementById("feedback").textContent = "";
+
+            trialTimer = setTimeout(() => {
+
+                runNextTrial();
+
+            }, ERROR_EXTRA_DELAY);
+
+        }, ERROR_FEEDBACK_TIME);
+
+    } else {
+
+        // Correct trials retain the 1150 ms trial timing
+        const elapsed = performance.now() - trialStartTime;
+
+        const remaining = Math.max(
+            0,
+            RESPONSE_WINDOW - elapsed
+        );
+
+        trialTimer = setTimeout(() => {
+
+            runNextTrial();
+
+        }, remaining);
+
+    }
+
+}
+
+
+/* =====================================================
+   SUMMARY CALCULATIONS
+===================================================== */
+
+function calculateSummary(results) {
+
+    const goTrials = results.filter(r => r.trial_type === 1);
+
+    const noGoTrials = results.filter(r => r.trial_type === 0);
+
+    const goErrors = goTrials.filter(r => r.sart_status === 0);
+
+    const noGoErrors = noGoTrials.filter(r => r.sart_status === 0);
+
+    const goErrorRate = goTrials.length > 0
+        ? (goErrors.length / goTrials.length) * 100
+        : 0;
+
+    const noGoErrorRate = noGoTrials.length > 0
+        ? (noGoErrors.length / noGoTrials.length) * 100
+        : 0;
+
+    const correctGoRTs = goTrials
+        .filter(r => r.sart_status === 1 && r.RT !== "")
+        .map(r => Number(r.RT));
+
+    const meanRT = correctGoRTs.length > 0
+        ? correctGoRTs.reduce((a, b) => a + b, 0) / correctGoRTs.length
+        : 0;
+
+    return {
+        total_trials: results.length,
+        go_trials: goTrials.length,
+        no_go_trials: noGoTrials.length,
+        go_errors: goErrors.length,
+        no_go_errors: noGoErrors.length,
+        go_error_rate: goErrorRate.toFixed(2),
+        no_go_error_rate: noGoErrorRate.toFixed(2),
+        mean_correct_go_RT: meanRT.toFixed(2)
+    };
+
+}
+
+
+/* =====================================================
+   PRACTICE SUMMARY
+===================================================== */
+
+function showPracticeSummary() {
+
+    const summary = calculateSummary(practiceResults);
+
+    document.getElementById("practiceSummary").innerHTML = `
+
+        <p>Total trials: ${summary.total_trials}</p>
+
+        <p>Go trials: ${summary.go_trials}</p>
+
+        <p>Go errors (missed responses):
+        ${summary.go_errors} (${summary.go_error_rate}%)</p>
+
+        <p>No-Go trials: ${summary.no_go_trials}</p>
+
+        <p>No-Go errors (incorrect responses):
+        ${summary.no_go_errors} (${summary.no_go_error_rate}%)</p>
+
+    `;
+
+    // Make sure the main-task button is enabled
+    document.getElementById("mainTaskButton").disabled = false;
+
+    document.getElementById("mainTaskError").textContent = "";
+
+    showScreen("practiceSummaryScreen");
+
+}
+
+
+/* =====================================================
+   FINAL SUMMARY
+===================================================== */
+
+function showFinalSummary() {
+
+    const summary = calculateSummary(mainResults);
+
+    document.getElementById("finalSummary").innerHTML = `
+
+        <p><strong>Participant Number:</strong> ${participantNumber}</p>
+
+        <p>Total trials: ${summary.total_trials}</p>
+
+        <p>Go errors: ${summary.go_errors}
+        (${summary.go_error_rate}%)</p>
+
+        <p>No-Go errors: ${summary.no_go_errors}
+        (${summary.no_go_error_rate}%)</p>
+
+        <p>Mean correct Go reaction time:
+        ${summary.mean_correct_go_RT} ms</p>
+
+    `;
+
+    showScreen("endScreen");
+
+}
+
+
+/* =====================================================
+   EXCEL EXPORT
+===================================================== */
+
+function exportResults() {
+
+    const allResults = [
+        ...practiceResults,
+        ...mainResults
+    ];
+
+    if (allResults.length === 0) {
+        document.getElementById("exportMessage").textContent =
+            "No results are available to export.";
+        return;
+    }
+
+    const practiceSummary = calculateSummary(practiceResults);
+
+    const mainSummary = calculateSummary(mainResults);
+
+    const summaryRows = [
+
+        {
+            Participant_Number: participantNumber,
+            Block: "Practice",
+            Total_Trials: practiceSummary.total_trials,
+            Go_Trials: practiceSummary.go_trials,
+            NoGo_Trials: practiceSummary.no_go_trials,
+            Go_Errors: practiceSummary.go_errors,
+            NoGo_Errors: practiceSummary.no_go_errors,
+            Go_Error_Rate_Percent: practiceSummary.go_error_rate,
+            NoGo_Error_Rate_Percent: practiceSummary.no_go_error_rate,
+            Mean_Correct_Go_RT_ms: practiceSummary.mean_correct_go_RT
+        },
+
+        {
+            Participant_Number: participantNumber,
+            Block: "Main",
+            Total_Trials: mainSummary.total_trials,
+            Go_Trials: mainSummary.go_trials,
+            NoGo_Trials: mainSummary.no_go_trials,
+            Go_Errors: mainSummary.go_errors,
+            NoGo_Errors: mainSummary.no_go_errors,
+            Go_Error_Rate_Percent: mainSummary.go_error_rate,
+            NoGo_Error_Rate_Percent: mainSummary.no_go_error_rate,
+            Mean_Correct_Go_RT_ms: mainSummary.mean_correct_go_RT
+        }
+
+    ];
+
+
+    if (typeof XLSX !== "undefined") {
+
+        try {
+
+            const workbook = XLSX.utils.book_new();
+
+            const summarySheet =
+                XLSX.utils.json_to_sheet(summaryRows);
+
+            const trialSheet =
+                XLSX.utils.json_to_sheet(allResults);
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                summarySheet,
+                "Block Summaries"
+            );
+
+            XLSX.utils.book_append_sheet(
+                workbook,
+                trialSheet,
+                "Trial Data"
+            );
+
+            XLSX.writeFile(
+                workbook,
+                "SART_P" + participantNumber + ".xlsx"
+            );
+
+            document.getElementById("exportMessage").textContent =
+                "Your Excel results file has been downloaded.";
+
+            return;
+
+        } catch (error) {
+
+            console.error("Excel export failed:", error);
+
+        }
+
+    }
+
+    downloadCSV(allResults);
+
+}
+
+
+/* =====================================================
+   CSV FALLBACK
+===================================================== */
+
+function downloadCSV(results) {
+
+    if (!results.length) return;
+
+    const headers = Object.keys(results[0]);
+
+    const rows = results.map(row => {
+
+        return headers.map(header => {
+
+            const value = row[header] ?? "";
+
+            return '"' +
+                String(value).replace(/"/g, '""') +
+                '"';
+
+        }).join(",");
+
+    });
+
+    const csvContent = [
+        headers.join(","),
+        ...rows
+    ].join("\n");
+
+    const blob = new Blob(
+        [csvContent],
+        { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+
+    link.href = url;
+
+    link.download =
+        "SART_P" + participantNumber + ".csv";
+
+    document.body.appendChild(link);
+
+    link.click();
+
+    document.body.removeChild(link);
+
+    URL.revokeObjectURL(url);
+
+    document.getElementById("exportMessage").textContent =
+        "Excel library unavailable. Your results have been downloaded as CSV, which can be opened in Excel.";
+
+}
+
+</script>
+
+</body>
+</html>
+
